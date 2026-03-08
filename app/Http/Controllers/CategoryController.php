@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 class CategoryController extends Controller
 {
     /**
@@ -12,13 +13,12 @@ class CategoryController extends Controller
      */
     public function index()
     {
-         $categories = Category::with('children')->get();
+         $categories = Category::with('children')->paginate(10);
 
-        // Add image URL to each category and its children
-        $categories->transform(function ($category) {
+        $categories->getCollection()->transform(function ($category) {
+
             $category->image_url = $category->getFirstMediaUrl('categories');
 
-            // Add image_url for children
             if ($category->children) {
                 $category->children->transform(function ($child) {
                     $child->image_url = $child->getFirstMediaUrl('categories');
@@ -29,7 +29,9 @@ class CategoryController extends Controller
             return $category;
         });
 
-        return response()->json($categories);
+        return Inertia::render('categories/index', [
+            'categories' => $categories
+        ]);
     }
 
     /**
@@ -37,7 +39,11 @@ class CategoryController extends Controller
      */
     public function create()
     {
-        //
+        $parents = Category::whereNull('parent_id')->get();
+
+        return Inertia::render('categories/create', [
+            'parents' => $parents
+        ]);
     }
 
     /**
@@ -87,8 +93,19 @@ class CategoryController extends Controller
      */
     public function edit(Category $category)
     {
-        //
-    }
+            // Add image URL
+        $category->image_url = $category->getFirstMediaUrl('categories');
+
+        // Categories parents (except itself)
+        $parents = Category::whereNull('parent_id')
+            ->where('id', '!=', $category->id)
+            ->get();
+
+        return Inertia::render('categories/edit', [
+            'category' => $category,
+            'parents' => $parents
+        ]);
+        }
 
     /**
      * Update the specified resource in storage.
@@ -106,10 +123,11 @@ class CategoryController extends Controller
             ]);
          // Replace image if uploaded
         if ($request->hasFile('image')) {
-            $category->clearMediaCollection('categories'); // Remove old image
-            $category->addMediaFromRequest('image')
-                    ->toMediaCollection('categories');
-        }
+                $category->clearMediaCollection('categories');
+
+                $category->addMediaFromRequest('image')
+                        ->toMediaCollection('categories');
+            }
 
         return response()->json([
             'category' => $category,
@@ -122,5 +140,13 @@ class CategoryController extends Controller
     public function destroy(Category $category)
     {
         $category->delete(); return response()->json(['message' => 'Category deleted successfully']);
+    }
+
+    public function deleteMultiple(Request $request)
+    {
+        Category::whereIn('id', $request->ids)->delete();
+
+        return redirect()->route('categories.index')
+            ->with('success','Catégories supprimées avec succès');
     }
 }

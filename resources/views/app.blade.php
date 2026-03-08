@@ -3,7 +3,15 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title inertia>{{ config('app.name', 'Luxury Jewelry Store') }}</title>
 
+    <meta name="description"
+          content="Discover elegant handmade jewelry, gold rings, diamond necklaces, and luxury bracelets crafted with perfection. Premium quality jewelry in Morocco.">
+
+    <meta name="keywords"
+          content="jewelry Morocco, gold rings, diamond necklace, luxury bracelets, handmade jewelry, bijouterie Maroc">
+
+    <meta name="author" content="Luxury Jewelry Store">
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
             (function() {
