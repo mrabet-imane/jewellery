@@ -1,6 +1,13 @@
 import { useForm } from "@inertiajs/react";
 import React from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+import { FiX, FiUpload } from "react-icons/fi";
+
 interface Category {
     id: number;
     name: string;
@@ -9,8 +16,8 @@ interface Category {
 interface Props {
     isOpen: boolean;
     onClose: () => void;
-    parents?: Category[]; // optional
-    currentCategoryId?: number; // for edit: prevent self as parent
+    parents?: Category[];
+    currentCategoryId?: number;
 }
 
 export default function Create({ isOpen, onClose, parents = [], currentCategoryId }: Props) {
@@ -26,87 +33,127 @@ export default function Create({ isOpen, onClose, parents = [], currentCategoryI
         post("/categories", {
             onSuccess: () => {
                 reset();
-                onClose(); // close modal after success
+                onClose();
             }
         });
     }
 
-    if (!isOpen) return <></>; // safe render
+    if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 w-full max-w-lg relative shadow-lg">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-                {/* Close button */}
+            {/* MODAL */}
+            <div className="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-gray-200 p-6 relative">
+
+                {/* CLOSE */}
                 <button
                     onClick={onClose}
-                    className="absolute top-2 right-2 text-gray-500 hover:text-gray-800"
+                    className="absolute top-3 right-3 text-gray-400 hover:text-gray-700 transition"
                 >
-                    ✖
+                    <FiX size={20} />
                 </button>
 
-                <h2 className="text-xl font-bold mb-4">Ajouter une catégorie</h2>
+                {/* TITLE */}
+                <h2 className="text-xl font-semibold text-[#5a3e2b] mb-6">
+                    Ajouter une catégorie
+                </h2>
 
-                <form onSubmit={submit} className="space-y-4">
+                {/* FORM */}
+                <form onSubmit={submit} className="space-y-5">
 
-                    {/* Name */}
+                    {/* NAME */}
                     <div>
-                        <label className="block mb-1">Nom</label>
-                        <input
-                            type="text"
+                        <label className="text-sm font-medium text-gray-700 mb-1 block">
+                            Nom
+                        </label>
+                        <Input
                             value={data.name}
                             onChange={(e) => setData("name", e.target.value)}
-                            className="w-full border p-2 rounded"
+                            placeholder="Nom de la catégorie"
                         />
-                        {errors.name && <div className="text-red-500 text-sm">{errors.name}</div>}
+                        {errors.name && (
+                            <p className="text-red-500 text-sm mt-1">{errors.name}</p>
+                        )}
                     </div>
 
-                    {/* Description */}
+                    {/* DESCRIPTION */}
                     <div>
-                        <label className="block mb-1">Description</label>
-                        <textarea
+                        <label className="text-sm font-medium text-gray-700 mb-1 block">
+                            Description
+                        </label>
+                        <Textarea
                             value={data.description}
                             onChange={(e) => setData("description", e.target.value)}
-                            className="w-full border p-2 rounded"
+                            placeholder="Description..."
                         />
                     </div>
 
-                    {/* Parent Category */}
+                    {/* PARENT */}
                     <div>
-                        <label className="block mb-1">Catégorie parent</label>
-                        <select
+                        <label className="text-sm font-medium text-gray-700 mb-1 block">
+                            Catégorie parent
+                        </label>
+
+                        <Select
+                            onValueChange={(value) => setData("parent_id", value)}
                             value={data.parent_id}
-                            onChange={(e) => setData("parent_id", e.target.value)}
-                            className="w-full border p-2 rounded"
                         >
-                            <option value="">Aucune</option>
-                            {parents
-                                .filter(p => p.id !== currentCategoryId) // prevent self selection
-                                .map(parent => (
-                                    <option key={parent.id} value={parent.id}>
-                                        {parent.name}
-                                    </option>
-                                ))}
-                        </select>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Aucune" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="">Aucune</SelectItem>
+                                {parents
+                                    .filter(p => p.id !== currentCategoryId)
+                                    .map(parent => (
+                                        <SelectItem key={parent.id} value={String(parent.id)}>
+                                            {parent.name}
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
                     </div>
 
-                    {/* Image */}
+                    {/* IMAGE */}
                     <div>
-                        <label className="block mb-1">Image</label>
-                        <input
-                            type="file"
-                            onChange={(e) => setData("image", e.target.files?.[0] || null)}
-                        />
+                        <label className="text-sm font-medium text-gray-700 mb-1 block">
+                            Image
+                        </label>
+
+                        <div className="flex items-center gap-3 border rounded-md px-3 py-2">
+                            <FiUpload className="text-gray-400" />
+                            <input
+                                type="file"
+                                className="text-sm"
+                                onChange={(e) =>
+                                    setData("image", e.target.files?.[0] || null)
+                                }
+                            />
+                        </div>
                     </div>
 
-                    {/* Submit */}
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                    >
-                        Créer
-                    </button>
+                    {/* ACTIONS */}
+                    <div className="flex justify-end gap-3 pt-4">
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
+                            Annuler
+                        </Button>
+
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="bg-[#5a3e2b] hover:bg-[#7a5235] text-white border border-[#d4af37]"
+                        >
+                            Créer
+                        </Button>
+
+                    </div>
                 </form>
             </div>
         </div>
