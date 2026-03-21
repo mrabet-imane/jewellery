@@ -6,37 +6,36 @@ use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+
 class CategoryController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+    // List categories
     public function index()
     {
-         $categories = Category::with('children')->paginate(10);
+        $categories = Category::with('children')->paginate(10);
 
         $categories->getCollection()->transform(function ($category) {
-
             $category->image_url = $category->getFirstMediaUrl('categories');
 
             if ($category->children) {
-                $category->children->transform(function ($child) {
-                    $child->image_url = $child->getFirstMediaUrl('categories');
-                    return $child;
-                });
+                $category->children->transform(fn($child) => [
+                    ...$child->toArray(),
+                    'image_url' => $child->getFirstMediaUrl('categories')
+                ]);
             }
 
             return $category;
         });
 
+        $parents = Category::whereNull('parent_id')->get();
+
         return Inertia::render('categories/index', [
-            'categories' => $categories
+            'categories' => $categories,
+            'parents' => $parents
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
+    // Show create form
     public function create()
     {
         $parents = Category::whereNull('parent_id')->get();
@@ -46,57 +45,50 @@ class CategoryController extends Controller
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
+    // Store new category
     public function store(Request $request)
     {
-        $request->validate([ 'name' => 'required|string|max:255', ]);
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'parent_id' => 'nullable|exists:categories,id',
+            'is_parent' => 'boolean',
+            'image' => 'nullable|image|max:2048',
+        ]);
+
+        $parentId = $request->is_parent ? null : $request->parent_id;
+
         $category = Category::create([
             'name' => $request->name,
             'slug' => Str::slug($request->name),
             'description' => $request->description,
-            'parent_id' => $request->parent_id,
-            ]);
-        // Upload category image
+            'parent_id' => $parentId,
+            'is_parent' => $request->is_parent ?? false,
+        ]);
+
         if ($request->hasFile('image')) {
-            $category->addMediaFromRequest('image')
-                    ->toMediaCollection('categories');
+            $category->addMediaFromRequest('image')->toMediaCollection('categories');
         }
-        return response()->json([
-        'category' => $category,
-        'image_url' => $category->getFirstMediaUrl('categories')
-        ], 201);
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Category created successfully');
     }
 
-    /**
-     * Display the specified resource.
-     */
+    // Show single category (API style, keep JSON if needed)
     public function show(Category $category)
     {
         $category->load('children');
         $category->image_url = $category->getFirstMediaUrl('categories');
 
-        // Add image_url for children
-        if ($category->children) {
-            $category->children->transform(function ($child) {
-                $child->image_url = $child->getFirstMediaUrl('categories');
-                return $child;
-            });
-        }
-
         return response()->json($category);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
+    // Edit category
     public function edit(Category $category)
     {
-            // Add image URL
         $category->image_url = $category->getFirstMediaUrl('categories');
 
-        // Categories parents (except itself)
         $parents = Category::whereNull('parent_id')
             ->where('id', '!=', $category->id)
             ->get();
@@ -105,48 +97,56 @@ class CategoryController extends Controller
             'category' => $category,
             'parents' => $parents
         ]);
-        }
+    }
 
-    /**
-     * Update the specified resource in storage.
-     */
+    // Update category
     public function update(Request $request, Category $category)
     {
-        $request->validate(
-            [ 'name' => 'required|string|max:255',
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'parent_id' => 'nullable|exists:categories,id',
+            'is_parent' => 'boolean',
+            'image' => 'nullable|image|max:2048',
         ]);
-        $category->update(
-            [ 'name' => $request->name,
+
+        $parentId = $request->is_parent ? null : $request->parent_id;
+
+        $category->update([
+            'name' => $request->name,
             'slug' => Str::slug($request->name),
             'description' => $request->description,
-            'parent_id' => $request->parent_id,
-            ]);
-         // Replace image if uploaded
-        if ($request->hasFile('image')) {
-                $category->clearMediaCollection('categories');
-
-                $category->addMediaFromRequest('image')
-                        ->toMediaCollection('categories');
-            }
-
-        return response()->json([
-            'category' => $category,
-            'image_url' => $category->getFirstMediaUrl('categories')
+            'parent_id' => $parentId,
+            'is_parent' => $request->is_parent ?? false,
         ]);
+
+        if ($request->hasFile('image')) {
+            $category->clearMediaCollection('categories');
+            $category->addMediaFromRequest('image')->toMediaCollection('categories');
+        }
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Category updated successfully');
     }
-    /**
-     * Remove the specified resource from storage.
-     */
+
+    // Delete single category
     public function destroy(Category $category)
     {
-        $category->delete(); return response()->json(['message' => 'Category deleted successfully']);
+        $category->delete();
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Category deleted successfully');
     }
 
+    // Delete multiple categories
     public function deleteMultiple(Request $request)
     {
         Category::whereIn('id', $request->ids)->delete();
 
-        return redirect()->route('categories.index')
-            ->with('success','Catégories supprimées avec succès');
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Catégories supprimées avec succès');
     }
 }

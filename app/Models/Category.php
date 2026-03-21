@@ -11,12 +11,14 @@ class Category extends Model implements HasMedia
     use InteractsWithMedia;
 
     protected $fillable = [
-        'name',
-        'slug',
-        'description',
-        'parent_id'
+        'name', 'slug', 'description', 'parent_id', 'is_parent'
     ];
 
+    protected $casts = [
+        'is_parent' => 'boolean',
+    ];
+
+    // Relationships
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id');
@@ -32,7 +34,7 @@ class Category extends Model implements HasMedia
         return $this->hasMany(Product::class);
     }
 
-    // Media collection
+    // Media library
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('categories')->singleFile();
